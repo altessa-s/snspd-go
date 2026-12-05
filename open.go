@@ -34,7 +34,7 @@ func Open(data []byte, opts *Options) (*Drawing, error) {
 		defer func() {
 			logs, pendingLogs = pendingLogs, nil
 		}()
-		out, err = openDrawing(data, &options)
+		out, err = openDrawing(data, options)
 	}()
 	for _, line := range logs {
 		line.deliver()
@@ -49,7 +49,14 @@ var openMu sync.Mutex
 func openDrawing(data []byte, options *C.spd_options) (*Drawing, error) {
 	var drawing *C.spd_drawing
 	var detail C.spd_error
-	status := C.spd_open(bytesPointer(data), C.size_t(len(data)), options, &drawing, &detail)
+	size := len(data)
+	if size == 0 {
+		data = emptyInput[:]
+	}
+
+	// Keep the indexed slice visible to cgo so it checks only the bytes,
+	// even when the backing array is a field beside unrelated Go pointers.
+	status := C.spd_open(unsafe.Pointer(&data[0]), C.size_t(size), options, &drawing, &detail)
 	if err := errorOf(status, &detail); err != nil {
 		return nil, err
 	}
@@ -64,13 +71,6 @@ func openDrawing(data []byte, options *C.spd_options) (*Drawing, error) {
 
 // Empty input reaches the format checker as a valid, zero-length buffer.
 var emptyInput [1]byte
-
-func bytesPointer(data []byte) unsafe.Pointer {
-	if len(data) == 0 {
-		return unsafe.Pointer(&emptyInput[0])
-	}
-	return unsafe.Pointer(&data[0])
-}
 
 type converter struct{ err error }
 
@@ -106,14 +106,19 @@ func (c *converter) bytes(v C.spd_bytes) []byte {
 	copy(out, data)
 	return out
 }
-func (c *converter) text(v C.spd_string) *string {
-	data := view(c, (*byte)(unsafe.Pointer(v.data)), v.length)
+
+func (c *converter) text(v C.spd_string) string {
+	return string(view(c, (*byte)(unsafe.Pointer(v.data)), v.length))
+}
+
+func (c *converter) optionalText(v C.spd_string) *string {
+	s := c.text(v)
 	if v.data == nil || c.err != nil {
 		return nil
 	}
-	s := string(data)
 	return &s
 }
+
 func (c *converter) drawing(v *C.spd_drawing) *Drawing {
 	if v == nil {
 		c.err = &Error{Status: StatusMalformed, Message: "missing drawing"}
@@ -125,8 +130,8 @@ func (c *converter) drawing(v *C.spd_drawing) *Drawing {
 		ViewportX: float64(a.viewport_x), ViewportY: float64(a.viewport_y), ViewportScale: float64(a.viewport_scale),
 		HasWidth: bool(a.has_width), HasHeight: bool(a.has_height), HasPPI: bool(a.has_ppi),
 		HasViewportX: bool(a.has_viewport_x), HasViewportY: bool(a.has_viewport_y), HasViewportScale: bool(a.has_viewport_scale),
-		FormatVersion: c.text(a.fmt_ver), PaperMode: c.text(a.paper_mode), TemplateName: c.text(a.template_name),
-		TemplateInfo: c.text(a.template_info), AppVersion: c.text(a.app_version), Thumbnail: c.bytes(a.thumbnail), TemplateData: c.bytes(a.template_data),
+		FormatVersion: c.optionalText(a.fmt_ver), PaperMode: c.optionalText(a.paper_mode), TemplateName: c.optionalText(a.template_name),
+		TemplateInfo: c.optionalText(a.template_info), AppVersion: c.optionalText(a.app_version), Thumbnail: c.bytes(a.thumbnail), TemplateData: c.bytes(a.template_data),
 	}, ExtraTableCount: c.length(v.extra_table_count, "extra table count"),
 		UnknownLayerFieldCount: c.length(v.unknown_layer_field_count, "unknown field count"),
 		InvalidTileCount:       c.length(v.invalid_tile_count, "invalid tile count"),
@@ -137,9 +142,7 @@ func (c *converter) drawing(v *C.spd_drawing) *Drawing {
 		out := &d.Layers[i]
 		*out = Layer{ID: uint64(l.id), Field3: uint64(l.field3), Field4: uint64(l.field4),
 			HasField3: bool(l.has_field3), HasField4: bool(l.has_field4), UnknownFieldCount: c.length(l.unknown_field_count, "unknown field count"), Raw: c.bytes(l.raw)}
-		if s := c.text(l.name); s != nil {
-			out.Name = *s
-		}
+		out.Name = c.text(l.name)
 		tiles := view(c, l.tiles, l.tile_count)
 		out.Tiles = make([]Tile, len(tiles))
 		for j, t := range tiles {
@@ -154,9 +157,7 @@ func (c *converter) drawing(v *C.spd_drawing) *Drawing {
 		if !out.IsNull {
 			out.Value = c.bytes(e.value)
 		}
-		if s := c.text(e.key); s != nil {
-			out.Key = *s
-		}
+		out.Key = c.text(e.key)
 	}
 	return d
 }

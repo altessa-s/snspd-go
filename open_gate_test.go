@@ -26,11 +26,15 @@ func TestOpenWaitsOutsideC(t *testing.T) {
 		finished.Wait()
 	}()
 	before := runtime.NumCgoCall()
-	for range 64 {
+	for i := range 64 {
 		finished.Add(1)
 		go func() {
 			defer finished.Done()
-			if _, err := Open(data, &opts); err != nil {
+			options := &opts
+			if i%2 == 0 {
+				options = nil
+			}
+			if _, err := Open(data, options); err != nil {
 				t.Errorf("Open: %v", err)
 			}
 		}()

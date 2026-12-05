@@ -59,8 +59,9 @@ func (e *Error) Error() string {
 	if e == nil {
 		return "snspd: <nil>"
 	}
-	text := "snspd: " + e.Status.String()
-	if e.Message != "" && e.Message != e.Status.String() {
+	status := e.Status.String()
+	text := "snspd: " + status
+	if e.Message != "" && e.Message != status {
 		text += ": " + e.Message
 	}
 	return text
