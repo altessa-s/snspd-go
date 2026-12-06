@@ -65,7 +65,7 @@ at `X = TX*128 - ViewportX`, `Y = TY*128 - ViewportY`, without applying viewport
 scale, a half-page offset or clipping to the canvas. The saved viewport's page
 anchoring is unconfirmed: it is not established as the page top-left. A centre
 interpretation fits the one available export but remains an inference; see the
-[upstream format evidence](https://github.com/altessa-s/snspd-lib/blob/v1.0.0/docs/format.md#tile-grid).
+[upstream format evidence](https://github.com/altessa-s/snspd-lib/blob/v1.0.1/docs/format.md#tile-grid).
 A nil layer includes all layers. Empty extents have `Rect.IsNull` set.
 Bounds include transparent tiles; they do not measure nontransparent ink.
 Large coordinates can round to double precision; grid spans are calculated
@@ -136,8 +136,8 @@ and `clib_digest.h`, whose SHA-256 digest forces Go's build cache to notice
 nested C changes. The digest test checks every vendored byte and snapshot name.
 `Version` is a hand-kept public-header release version, like snnote-go.
 
-Current source: snspd-lib tag **v1.0.0**, header **1.0.0**, commit
-`0ac7ba43dcf4b798d9ac5c845dc2eee2b7d45b3b`.
+Current source: snspd-lib tag **v1.0.1**, header **1.0.1**, commit
+`8f225093320433c2c5001226bd1f3db5cf236403`.
 Go module versions are Git tags; no release workflow is provided.
 
 All external reader symbols are renamed with `spdgo_` through
