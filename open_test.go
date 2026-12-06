@@ -256,6 +256,35 @@ func TestOwnershipAndConcurrency(t *testing.T) {
 		t.Fatal("separate results alias")
 	}
 }
+
+func TestOpenEmbeddedByteArray(t *testing.T) {
+	data := read(t, "valid")
+	packet := struct {
+		payload [64 << 10]byte
+		other   *int
+	}{other: new(int)}
+	if len(data) > len(packet.payload)-1 {
+		t.Fatal("fixture exceeds packet capacity")
+	}
+	input := packet.payload[1 : len(data)+1]
+	copy(input, data)
+
+	if _, err := snspd.Open(input, nil); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestPaintedBoundsFullHorizontalSpan(t *testing.T) {
+	layer := snspd.Layer{Tiles: []snspd.Tile{{TX: 0}, {TX: math.MaxUint64}}}
+	d := &snspd.Drawing{Layers: []snspd.Layer{layer}}
+	want := snspd.Rect{Width: 0x1p71, Height: 128}
+	for _, selection := range []*snspd.Layer{nil, &layer} {
+		if got := d.PaintedBounds(selection); got != want {
+			t.Errorf("bounds = %+v, want %+v", got, want)
+		}
+	}
+}
+
 func TestErrorsMatchByStatus(t *testing.T) {
 	sentinels := []error{snspd.ErrInvalidArgument, snspd.ErrOutOfMemory, snspd.ErrUnsupportedFormat, snspd.ErrUnexpectedEOF, snspd.ErrMalformed, snspd.ErrLimit}
 	for i, sentinel := range sentinels {

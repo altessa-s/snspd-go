@@ -45,18 +45,19 @@ func DefaultOptions() Options {
 	}, Strict: bool(o.strict), RequirePNG128: bool(o.require_png_128)}
 }
 
-func cOptions(o *Options) (C.spd_options, error) {
+func cOptions(o *Options) (*C.spd_options, error) {
 	if o == nil {
-		return C.spd_options_default(), nil
+		// spd_open selects its own defaults once the caller holds the gate.
+		return nil, nil
 	}
 	l := o.Limits
 	for _, n := range []uint64{l.MaxFileSize, l.MaxLayers, l.MaxTilesPerLayer, l.MaxTileBytes,
 		l.MaxTotalTileBytes, l.MaxConfigEntries, l.MaxConfigBytes, l.MaxMemoryBytes} {
 		if uint64(C.size_t(n)) != n {
-			return C.spd_options{}, &Error{Status: StatusLimit, Message: "limit exceeds platform size_t"}
+			return nil, &Error{Status: StatusLimit, Message: "limit exceeds platform size_t"}
 		}
 	}
-	return C.spd_options{limits: C.spd_limits{
+	return &C.spd_options{limits: C.spd_limits{
 		max_file_size: C.size_t(l.MaxFileSize), max_layers: C.size_t(l.MaxLayers),
 		max_tiles_per_layer: C.size_t(l.MaxTilesPerLayer), max_tile_bytes: C.size_t(l.MaxTileBytes),
 		max_total_tile_bytes: C.size_t(l.MaxTotalTileBytes), max_config_entries: C.size_t(l.MaxConfigEntries),

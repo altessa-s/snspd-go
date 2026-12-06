@@ -4,7 +4,10 @@
 
 package snspd
 
-import "sort"
+import (
+	"math"
+	"sort"
+)
 
 // Drawing is a complete Go-owned snapshot. No Close is required. Independent
 // Open calls are safe concurrently; callers synchronize mutations of a model.
@@ -124,6 +127,12 @@ func (d *Drawing) PaintedBounds(layer *Layer) Rect {
 	if !found {
 		return Rect{IsNull: true}
 	}
+
+	// A caller-built layer can cover all 2^64 columns.
+	columns := 0x1p64
+	if span := maxX - minX; span < math.MaxUint64 {
+		columns = float64(span + 1)
+	}
 	return Rect{X: float64(minX)*128 - d.Canvas.ViewportX, Y: float64(minY)*128 - d.Canvas.ViewportY,
-		Width: float64(maxX-minX+1) * 128, Height: float64(uint64(maxY)-uint64(minY)+1) * 128}
+		Width: columns * 128, Height: float64(uint64(maxY)-uint64(minY)+1) * 128}
 }
