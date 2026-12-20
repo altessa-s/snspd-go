@@ -14,7 +14,7 @@ import "C"
 
 // Version is the vendored library version declared by its public header.
 // internal/clib/VERSION and COMMIT identify the exact upstream snapshot.
-const Version = "1.0.1"
+const Version = "1.0.2"
 
 const (
 	vendoredVersion = C.SNSPD_GO_CLIB_VERSION
