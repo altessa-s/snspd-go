@@ -45,6 +45,8 @@ func DefaultOptions() Options {
 	}, Strict: bool(o.strict), RequirePNG128: bool(o.require_png_128)}
 }
 
+// cOptions converts Options to their C layout, or returns nil so that the C library picks its own
+// defaults.
 func cOptions(o *Options) (*C.spd_options, error) {
 	if o == nil {
 		// spd_open selects its own defaults once the caller holds the gate.

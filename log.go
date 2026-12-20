@@ -77,6 +77,9 @@ func SetLogger(handler func(level LogLevel, message string)) {
 	})
 }
 
+// spdgoLog is the callback the C library calls for each diagnostic. It queues the line for
+// delivery to the installed logger.
+//
 //export spdgoLog
 func spdgoLog(level C.int, message *C.char) {
 	handler := logHandler.Load()
@@ -89,6 +92,7 @@ func spdgoLog(level C.int, message *C.char) {
 	pendingLogs = append(pendingLogs, logLine{*handler, LogLevel(level), C.GoString(message)})
 }
 
+// logLine is one diagnostic with the handler that was installed when it was produced.
 type logLine struct {
 	handler func(LogLevel, string)
 	level   LogLevel
@@ -97,6 +101,8 @@ type logLine struct {
 
 var pendingLogs []logLine // guarded by openMu
 
+// deliver calls the handler on its own goroutine and waits for it, so that a handler that panics
+// or exits does not take the caller with it.
 func (line logLine) deliver() {
 	done := make(chan struct{})
 	go func() {

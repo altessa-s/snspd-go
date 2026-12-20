@@ -13,27 +13,37 @@ import (
 	"time"
 )
 
+// TestOpenWaitsOutsideC holds the open lock and pins that further calls to Open wait in Go, not
+// inside C, until it is released.
 func TestOpenWaitsOutsideC(t *testing.T) {
 	data, err := os.ReadFile("testdata/fixtures/valid.spd")
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	opts := DefaultOptions()
+
 	openMu.Lock()
+
 	var finished sync.WaitGroup
+
 	defer func() {
 		openMu.Unlock()
 		finished.Wait()
 	}()
+
 	before := runtime.NumCgoCall()
+
 	for i := range 64 {
 		finished.Add(1)
 		go func() {
 			defer finished.Done()
+
 			options := &opts
 			if i%2 == 0 {
 				options = nil
 			}
+
 			if _, err := Open(data, options); err != nil {
 				t.Errorf("Open: %v", err)
 			}
@@ -43,6 +53,7 @@ func TestOpenWaitsOutsideC(t *testing.T) {
 	// assuming a scheduling delay was long enough. Grow the snapshot buffer
 	// if needed so unrelated goroutines cannot truncate the evidence.
 	deadline := time.Now().Add(10 * time.Second)
+
 	buf := make([]byte, 64*1024)
 	for {
 		n := runtime.Stack(buf, true)
@@ -50,7 +61,9 @@ func TestOpenWaitsOutsideC(t *testing.T) {
 			buf = make([]byte, 2*len(buf))
 			continue
 		}
+
 		blocked := 0
+
 		for _, stack := range strings.Split(string(buf[:n]), "\n\n") {
 			if strings.Contains(stack, "[sync.Mutex.Lock]") &&
 				strings.Contains(stack, "github.com/altessa-s/snspd-go.Open(") &&
@@ -58,12 +71,15 @@ func TestOpenWaitsOutsideC(t *testing.T) {
 				blocked++
 			}
 		}
+
 		if blocked == 64 {
 			break
 		}
+
 		if time.Now().After(deadline) {
 			t.Fatalf("only %d of 64 Opens blocked at the Go gate", blocked)
 		}
+
 		time.Sleep(time.Millisecond)
 	}
 	// Windows syscalls also increment the global cgo counter. The stack

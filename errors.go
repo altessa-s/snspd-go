@@ -72,6 +72,8 @@ func (e *Error) Is(target error) bool {
 	t, ok := target.(*Error)
 	return ok && t != nil && e != nil && t.Status == e.Status
 }
+
+// errorOf returns nil for SPD_OK, and otherwise an Error built from the C status and error record.
 func errorOf(status C.spd_status, e *C.spd_error) error {
 	if status == C.SPD_OK {
 		return nil

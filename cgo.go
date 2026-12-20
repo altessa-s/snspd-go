@@ -17,7 +17,10 @@ import "C"
 const Version = "1.0.2"
 
 const (
+	// vendoredVersion is the version of the vendored C snapshot, as recorded when it was vendored.
 	vendoredVersion = C.SNSPD_GO_CLIB_VERSION
-	vendoredDigest  = C.SNSPD_GO_CLIB_DIGEST
-	headerVersion   = C.SNSPD_VERSION_STRING
+	// vendoredDigest is the digest of the vendored C tree, as recorded when it was vendored.
+	vendoredDigest = C.SNSPD_GO_CLIB_DIGEST
+	// headerVersion is the version string the C public header declares.
+	headerVersion = C.SNSPD_VERSION_STRING
 )
