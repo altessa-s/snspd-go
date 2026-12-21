@@ -134,6 +134,10 @@ headers, C sources, licenses and unmodified SQLite
 amalgamation/provenance. It generates one `clib_*.c` wrapper per reader source
 and `clib_digest.h`, whose SHA-256 digest forces Go's build cache to notice
 nested C changes. The digest test checks every vendored byte and snapshot name.
+
+`.github/workflows/revendor.yml` runs the script daily: when snspd-lib has a
+release tag newer than `VERSION`, it vendors it, runs the tests and pushes the
+result to develop.
 `Version` is a hand-kept public-header release version, like snnote-go.
 
 Current source: snspd-lib tag **v1.0.2**, header **1.0.2**, commit
