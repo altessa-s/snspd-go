@@ -9,3 +9,6 @@ coverage.*
 .vscode/
 
 build/
+
+# Notes an agent hands back; never committed
+HANDBACK.md
