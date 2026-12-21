@@ -12,10 +12,15 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     name: ${{ matrix.os }} / ${{ matrix.cc }} / Go ${{ matrix.go }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -24,13 +29,14 @@ jobs:
           - { os: ubuntu-latest, cc: gcc-13, go: '1.24.x' }
           - { os: ubuntu-latest, cc: gcc-13, go: stable }
           - { os: ubuntu-latest, cc: gcc-14, go: stable }
-          # Install clang explicitly so the runner default does not determine C23 support.
+          # Ubuntu's default clang is 18, which does not read the vendored
+          # C23, so clang 19 is installed explicitly.
           - { os: ubuntu-24.04, cc: clang-19, go: stable }
           - { os: macos-latest, cc: clang, go: stable }
     env:
       CGO_ENABLED: "1"
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install clang 19
         if: matrix.cc == 'clang-19'
@@ -43,7 +49,7 @@ jobs:
           echo "CC=${{ matrix.cc }}" >> "$GITHUB_ENV"
           ${{ matrix.cc }} --version | head -1
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: ${{ matrix.go }}
 
@@ -68,13 +74,15 @@ jobs:
         run: python3 scripts/check-symbols.py
 
       - name: Fuzz briefly
+        if: matrix.go == 'stable'
         run: go test -run='^$' -fuzz=FuzzOpen -fuzztime=20s .
 
   lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: stable
       - name: Name the compiler
