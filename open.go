@@ -46,6 +46,8 @@ func Open(data []byte, opts *Options) (*Drawing, error) {
 // It also protects pendingLogs, written by the synchronous C log sink.
 var openMu sync.Mutex
 
+// openDrawing opens data with the C library under the open lock and converts the result to a
+// Drawing, freeing the C drawing before it returns.
 func openDrawing(data []byte, options *C.spd_options) (*Drawing, error) {
 	var drawing *C.spd_drawing
 	var detail C.spd_error
@@ -69,22 +71,41 @@ func openDrawing(data []byte, options *C.spd_options) (*Drawing, error) {
 	return out, nil
 }
 
+// emptyInput stands in for the bytes of an empty slice, so that empty input reaches the format
+// checker as a valid zero-length buffer.
 // Empty input reaches the format checker as a valid, zero-length buffer.
 var emptyInput [1]byte
 
+// converter copies a C drawing into Go values and keeps the first error it meets.
 type converter struct{ err error }
 
+// length converts a C count to an int. A count too large for an int is kept as the converter's
+// error and the result is 0.
 func (c *converter) length(n C.size_t, what string) int {
 	if c.err != nil {
 		return 0
 	}
-	if uint64(n) > uint64(math.MaxInt) {
-		c.err = &Error{Status: StatusOutOfMemory, Message: what + " too large for a Go int"}
-		return 0
+
+	v, err := goLength(n, what)
+	if err != nil {
+		c.err = err
 	}
-	return int(n)
+
+	return v
 }
 
+// goLength converts a C count or length to a Go int, refusing one past
+// math.MaxInt.
+func goLength(n C.size_t, what string) (int, error) {
+	if uint64(n) > math.MaxInt {
+		return 0, errTooLarge(what)
+	}
+
+	return int(n), nil
+}
+
+// view returns a Go slice over count elements at p without copying. The slice is valid only during
+// conversion, while the C drawing is alive.
 // Views are used only during conversion, while the C drawing is still alive.
 func view[T any](c *converter, p *T, count C.size_t) []T {
 	n := c.length(count, "array length")
@@ -97,6 +118,8 @@ func view[T any](c *converter, p *T, count C.size_t) []T {
 	}
 	return unsafe.Slice(p, n)
 }
+
+// bytes copies a C byte buffer to a Go slice, or returns nil when it is null.
 func (c *converter) bytes(v C.spd_bytes) []byte {
 	data := view(c, (*byte)(unsafe.Pointer(v.data)), v.size)
 	if v.data == nil || c.err != nil {
@@ -107,10 +130,12 @@ func (c *converter) bytes(v C.spd_bytes) []byte {
 	return out
 }
 
+// text copies a C string to a Go string, keeping embedded NULs.
 func (c *converter) text(v C.spd_string) string {
 	return string(view(c, (*byte)(unsafe.Pointer(v.data)), v.length))
 }
 
+// optionalText copies a C string to a string pointer, or returns nil when it is null.
 func (c *converter) optionalText(v C.spd_string) *string {
 	s := c.text(v)
 	if v.data == nil || c.err != nil {
@@ -119,6 +144,8 @@ func (c *converter) optionalText(v C.spd_string) *string {
 	return &s
 }
 
+// drawing converts a C drawing to a Drawing with its canvas, configuration and layers. It fails
+// when v is nil.
 func (c *converter) drawing(v *C.spd_drawing) *Drawing {
 	if v == nil {
 		c.err = &Error{Status: StatusMalformed, Message: "missing drawing"}
@@ -131,7 +158,8 @@ func (c *converter) drawing(v *C.spd_drawing) *Drawing {
 		HasWidth: bool(a.has_width), HasHeight: bool(a.has_height), HasPPI: bool(a.has_ppi),
 		HasViewportX: bool(a.has_viewport_x), HasViewportY: bool(a.has_viewport_y), HasViewportScale: bool(a.has_viewport_scale),
 		FormatVersion: c.optionalText(a.fmt_ver), PaperMode: c.optionalText(a.paper_mode), TemplateName: c.optionalText(a.template_name),
-		TemplateInfo: c.optionalText(a.template_info), AppVersion: c.optionalText(a.app_version), Thumbnail: c.bytes(a.thumbnail), TemplateData: c.bytes(a.template_data),
+		TemplateInfo: c.optionalText(a.template_info), AppVersion: c.optionalText(a.app_version), Thumbnail: c.bytes(a.thumbnail),
+		TemplateData: c.bytes(a.template_data),
 	}, ExtraTableCount: c.length(v.extra_table_count, "extra table count"),
 		UnknownLayerFieldCount: c.length(v.unknown_layer_field_count, "unknown field count"),
 		InvalidTileCount:       c.length(v.invalid_tile_count, "invalid tile count"),
@@ -141,7 +169,8 @@ func (c *converter) drawing(v *C.spd_drawing) *Drawing {
 	for i, l := range layers {
 		out := &d.Layers[i]
 		*out = Layer{ID: uint64(l.id), Field3: uint64(l.field3), Field4: uint64(l.field4),
-			HasField3: bool(l.has_field3), HasField4: bool(l.has_field4), UnknownFieldCount: c.length(l.unknown_field_count, "unknown field count"), Raw: c.bytes(l.raw)}
+			HasField3: bool(l.has_field3), HasField4: bool(l.has_field4), UnknownFieldCount: c.length(l.unknown_field_count, "unknown field count"),
+			Raw: c.bytes(l.raw)}
 		out.Name = c.text(l.name)
 		tiles := view(c, l.tiles, l.tile_count)
 		out.Tiles = make([]Tile, len(tiles))

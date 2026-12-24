@@ -73,10 +73,12 @@ func (d *Drawing) ConfigFind(key string) *ConfigEntry {
 	if d == nil {
 		return nil
 	}
+
 	i := sort.Search(len(d.Config), func(i int) bool { return d.Config[i].Key >= key })
 	if i < len(d.Config) && d.Config[i].Key == key {
 		return &d.Config[i]
 	}
+
 	return nil
 }
 
@@ -94,6 +96,7 @@ func (d *Drawing) TileRect(tile *Tile) Rect {
 	if d == nil || tile == nil {
 		return Rect{IsNull: true}
 	}
+
 	return Rect{X: float64(tile.TX)*128 - d.Canvas.ViewportX,
 		Y: float64(tile.TY)*128 - d.Canvas.ViewportY, Width: 128, Height: 128}
 }
@@ -107,23 +110,31 @@ func (d *Drawing) PaintedBounds(layer *Layer) Rect {
 	if d == nil {
 		return Rect{IsNull: true}
 	}
+
 	layers := d.Layers
 	if layer != nil {
 		layers = []Layer{*layer}
 	}
-	var minX, maxX uint64
-	var minY, maxY uint32
+
+	var (
+		minX, maxX uint64
+		minY, maxY uint32
+	)
+
 	found := false
+
 	for _, l := range layers {
 		for _, t := range l.Tiles {
 			if !found {
 				minX, maxX, minY, maxY = t.TX, t.TX, t.TY, t.TY
 				found = true
 			}
+
 			minX, maxX = min(minX, t.TX), max(maxX, t.TX)
 			minY, maxY = min(minY, t.TY), max(maxY, t.TY)
 		}
 	}
+
 	if !found {
 		return Rect{IsNull: true}
 	}
@@ -133,6 +144,7 @@ func (d *Drawing) PaintedBounds(layer *Layer) Rect {
 	if span := maxX - minX; span < math.MaxUint64 {
 		columns = float64(span + 1)
 	}
+
 	return Rect{X: float64(minX)*128 - d.Canvas.ViewportX, Y: float64(minY)*128 - d.Canvas.ViewportY,
 		Width: columns * 128, Height: float64(uint64(maxY)-uint64(minY)+1) * 128}
 }

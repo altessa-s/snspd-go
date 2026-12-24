@@ -8,7 +8,7 @@
 #define spd__internal_charge spdgo_spd__internal_charge
 #define spd__internal_dealloc spdgo_spd__internal_dealloc
 #define spd__internal_keep spdgo_spd__internal_keep
-#define spd__internal_log_write spdgo_spd__internal_log_write
+#define spd__internal_log_writef spdgo_spd__internal_log_writef
 #define spd_config_find spdgo_spd_config_find
 #define spd_drawing_free spdgo_spd_drawing_free
 #define spd_log_install spdgo_spd_log_install

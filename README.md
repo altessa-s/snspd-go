@@ -13,8 +13,8 @@ and a C23 compiler with typed enums and `nullptr` (clang 19+ or GCC 13+).
 No downloads, system SQLite or third-party Go dependencies are needed to build.
 For example, select `CC=clang-19` on Linux when the default compiler is older.
 
-Import `github.com/altessa-s/snspd-go` and use `os` and `fmt` for this runnable
-example. The file shown is a checked-in synthetic fixture:
+This example imports `os`, `fmt` and the package, and opens a checked-in
+synthetic fixture:
 
 ```go
 data, err := os.ReadFile("testdata/fixtures/valid.spd")
@@ -63,9 +63,9 @@ A stored empty byte value is non-nil; NULL/absent byte values are nil.
 `drawing.TileRect(tile)` and `drawing.PaintedBounds(layer)` use stored pixels,
 at `X = TX*128 - ViewportX`, `Y = TY*128 - ViewportY`, without applying viewport
 scale, a half-page offset or clipping to the canvas. The saved viewport's page
-anchoring is unconfirmed: it is not established as the page top-left. A centre
-interpretation fits the one available export but remains an inference; see the
-[upstream format evidence](https://github.com/altessa-s/snspd-lib/blob/v1.0.2/docs/format.md#tile-grid).
+anchoring is unconfirmed. A centre interpretation fits the one real export
+examined but remains an inference; see the
+[format notes](https://github.com/altessa-s/snspd-lib/blob/v1.0.2/docs/format.md#tile-grid).
 A nil layer includes all layers. Empty extents have `Rect.IsNull` set.
 Bounds include transparent tiles; they do not measure nontransparent ink.
 Large coordinates can round to double precision; grid spans are calculated
@@ -134,6 +134,10 @@ headers, C sources, licenses and unmodified SQLite
 amalgamation/provenance. It generates one `clib_*.c` wrapper per reader source
 and `clib_digest.h`, whose SHA-256 digest forces Go's build cache to notice
 nested C changes. The digest test checks every vendored byte and snapshot name.
+
+`.github/workflows/revendor.yml` runs the script daily: when snspd-lib has a
+release tag newer than `VERSION`, it vendors it, runs the tests and pushes the
+result to develop.
 `Version` is a hand-kept public-header release version, like snnote-go.
 
 Current source: snspd-lib tag **v1.0.2**, header **1.0.2**, commit
@@ -170,13 +174,9 @@ with `GOPROXY=off GOTOOLCHAIN=local go test -race ./...`.
 Tests cover model ownership, binary config, geometry, extreme tile IDs,
 correctly rounded decimals, typed errors, all limits, budget failure cleanup,
 hostile schemas/protobuf/B-trees, logging and concurrency. README Go snippets
-must match runnable examples. The native Go fuzz corpus and model fixtures come
-only from snspd-lib's synthetic generator; no private drawing is included.
+must match runnable examples. The fuzz corpus and fixtures come only from
+snspd-lib's synthetic generator.
 See `testdata/README.md` for regeneration.
-
-An opt-in `TestPrivateSampleStructure` reads `SNSPD_SMOKE_FILE` and reports only
-counts, dimensions, bounds and byte sizes. It never writes the file or adds it
-to the corpus; it is skipped by default.
 
 ## License
 

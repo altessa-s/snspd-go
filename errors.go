@@ -72,9 +72,18 @@ func (e *Error) Is(target error) bool {
 	t, ok := target.(*Error)
 	return ok && t != nil && e != nil && t.Status == e.Status
 }
+
+// errorOf returns nil for SPD_OK, and otherwise an Error built from the C status and error record.
 func errorOf(status C.spd_status, e *C.spd_error) error {
 	if status == C.SPD_OK {
 		return nil
 	}
 	return &Error{Status: Status(status), Value: int64(e.value), Message: C.GoString(&e.message[0])}
+}
+
+// errTooLarge answers a count or a length C states and a Go int cannot hold.
+// No Go value of that size can be allocated, so it is reported the way a
+// failed allocation is.
+func errTooLarge(what string) error {
+	return &Error{Status: StatusOutOfMemory, Message: what + " too large for a Go int"}
 }
